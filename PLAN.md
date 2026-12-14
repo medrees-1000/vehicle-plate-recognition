@@ -336,3 +336,16 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 - Empty predictions per group: confirmed 4 of 65 (includes the partial plates); partial 1 of 4; guess 4 of 21; unreadable 36 of 40; not_plate 1 of 3 (45 in total).
 - Confirmed plates with a non-empty prediction: exact 10 of 61 (0.1639). This is a different set of 61 from "confirmed without partial" in the table.
 - **Empty predictions do not explain the low score:** most are on unreadable plates, which are not scored, and leaving out the 4 empty confirmed plates only moves the exact rate from 0.1538 to 0.1639.
+
+2026-12-14 (M2-2, PaddleOCR on the US crops; Colab CPU, paddleocr 3.7.0, paddlepaddle 3.3.1 (pinned), `lang='en'`, PP-OCRv6_medium_det and PP-OCRv6_medium_rec, box-joining rule fixed beforehand; single run; notebooks/11_eval_paddleocr.ipynb; M2 not ticked):
+- 129 crops; excluded from scoring: 40 unreadable, 3 not_plate; empty predictions: 23 of 129; median 465 ms per crop (IQR 417-649, max 1,869). UC3M not run (Spanish rule not fixed).
+
+| Group | Plates | Exact | Exact rate | CER |
+|---|---|---|---|---|
+| confirmed | 65 | 50 | 0.7692 | 0.0825 |
+| confirmed without partial | 61 | 48 | 0.7869 | 0.0759 |
+| confirmed plus guess | 86 | 60 | 0.6977 | 0.0960 |
+| partial (reported separately) | 4 | 2 | 0.5000 | 0.2222 |
+
+- Empty predictions per group: confirmed 2 of 65 (includes the partial plates); partial 0 of 4; guess 0 of 21; unreadable 21 of 40; not_plate 0 of 3 (23 in total).
+- Confirmed plates with a non-empty prediction: exact 50 of 63 (0.7937).
