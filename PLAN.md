@@ -318,3 +318,7 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 - Reading (inferred from these counts, positions not checked): the model mostly skips the masked (`*`) characters, so the equal-length wildcard rule rejects the prediction. The 29 of 2,547 is a length-mismatch artifact, not reading accuracy, and is not to be reported. The other 258 length-mismatched plates are not explained by skipping alone.
 - POST-HOC diagnostic, not a score: fast-plate-ocr prediction equals the UC3M label with `*` removed in 1,284 of 2,547 plates (245 of 491 test plates); the declared rule and result are unchanged
 - If a Spanish reading score is wanted, fix the rule before running EasyOCR and PaddleOCR on UC3M.
+
+2026-12-14 (M2-2, box-joining rule; author's decision, made before any EasyOCR or PaddleOCR score):
+- Engines with a text detector (EasyOCR, PaddleOCR) return several text boxes per crop. One plate string = the boxes whose height is at least half the height of the tallest box, joined in the engine's own order. No confidence filter. Height = max y minus min y of the box points.
+- PaddleOCR will use the same rule. fast-plate-ocr is recognition only and returns one string, so the rule does not apply to it.
