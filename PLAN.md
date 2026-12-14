@@ -322,3 +322,17 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 2026-12-14 (M2-2, box-joining rule; author's decision, made before any EasyOCR or PaddleOCR score):
 - Engines with a text detector (EasyOCR, PaddleOCR) return several text boxes per crop. One plate string = the boxes whose height is at least half the height of the tallest box, joined in the engine's own order. No confidence filter. Height = max y minus min y of the box points.
 - PaddleOCR will use the same rule. fast-plate-ocr is recognition only and returns one string, so the rule does not apply to it.
+
+2026-12-14 (M2-2, EasyOCR on the US crops; Colab CPU, easyocr 1.7.2, `Reader(['en'])`, box-joining rule fixed beforehand; notebooks/10_eval_easyocr.ipynb; M2 not ticked):
+- 129 crops; excluded from scoring: 40 unreadable, 3 not_plate; empty predictions: 45 of 129; median 143 ms per crop (IQR 76-233, max 1,233). UC3M not run (Spanish rule not fixed).
+
+| Group | Plates | Exact | Exact rate | CER |
+|---|---|---|---|---|
+| confirmed | 65 | 10 | 0.1538 | 0.5000 |
+| confirmed without partial | 61 | 10 | 0.1639 | 0.4974 |
+| confirmed plus guess | 86 | 11 | 0.1279 | 0.5537 |
+| partial (reported separately) | 4 | 0 | 0.0000 | 0.5556 |
+
+- Empty predictions per group: confirmed 4 of 65 (includes the partial plates); partial 1 of 4; guess 4 of 21; unreadable 36 of 40; not_plate 1 of 3 (45 in total).
+- Confirmed plates with a non-empty prediction: exact 10 of 61 (0.1639). This is a different set of 61 from "confirmed without partial" in the table.
+- **Empty predictions do not explain the low score:** most are on unreadable plates, which are not scored, and leaving out the 4 empty confirmed plates only moves the exact rate from 0.1538 to 0.1639.
