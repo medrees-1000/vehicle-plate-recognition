@@ -371,9 +371,20 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 - Reason: the fast-plate-ocr diagnostic (2026-12-14) showed the model mostly skips the masked characters, so equal-length matching measured length, not reading. Form (2) accepts engines that skip them; form (1) accepts engines that read something in their place.
 - **Post-hoc caveat:** the rule was chosen after seeing the post-hoc diagnostic on fast-plate-ocr (prediction equals the label with `*` removed in 1,284 of 2,547 plates, 245 of 491 test plates). It is not independent of that result. It is fixed before any EasyOCR or PaddleOCR UC3M run and is not to be changed after their scores.
 - Secondary, labelled: the wildcard-only fast-plate-ocr result under the original rule, 29 of 2,547 (0.0114; 9 of 491 on the authors' test plates), stays on record as a length-mismatch artifact, not reading accuracy. Every UC3M table reports the revised rule as the headline and the wildcard-only number beside it, labelled.
-- Not done: the fast-plate-ocr UC3M score under the revised rule is not computed yet; notebook 09 still calls `wildcard_match`.
+
 
 2026-12-16 (professor's feedback added to the plan; no code, no score; author's decisions):
 - Added: M2-2b reader preprocessing (CLAHE, sharpening, perspective correction, UC3M only, all three engines with and without; settings fixed before scoring; no tuning on test); M2-3 reworked as detector resolution 640/960/1280 on UC3M; M3-1 nano vs small on validation; M4-1 hyperparameter sweep on validation with the search space declared first; M5-1 pipeline evaluation with timing.
 - M2-3: the earlier 1280/1920 sizes are replaced by 640/960/1280 (author's decision). UC3M only: the US sets were exported at 416/640 px, so a higher resolution cannot add detail there.
 - Still open (to declare before the related run, in the sections above): preprocessing settings and the polygon fallback for 5- and 6-point plates; the nano-vs-small margin; the sweep search space.
+
+2026-12-16 (M2-2, fast-plate-ocr UC3M rescore under the revised rule; rescored from the saved predictions on Drive, no model rerun, notebooks/09_eval_ocr.ipynb; counts only; M2 not ticked):
+- Headline, `metrics.uc3m_match` (rule c revised; **post-hoc caveat applies**: the rule was chosen after the fast-plate-ocr diagnostic, so this score is not independent of it):
+
+| Set | Plates | uc3m_match | Rate | Secondary: wildcard-only (original rule) | Rate |
+|---|---|---|---|---|---|
+| UC3M all | 2,547 | 1,313 | 0.5155 | 29 | 0.0114 |
+| UC3M authors' test | 491 | 254 | 0.5173 | 9 | 0.0183 |
+
+- The wildcard-only numbers are a labelled secondary: a length-mismatch artifact, not reading accuracy. They are not to be reported as the reading result.
+- Not comparable with the US exact match (masked characters, wildcard or skip accepted). One run, one engine; EasyOCR and PaddleOCR on UC3M not run yet.
