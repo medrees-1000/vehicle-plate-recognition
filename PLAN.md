@@ -388,3 +388,24 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 
 - The wildcard-only numbers are a labelled secondary: a length-mismatch artifact, not reading accuracy. They are not to be reported as the reading result.
 - Not comparable with the US exact match (masked characters, wildcard or skip accepted). One run, one engine; EasyOCR and PaddleOCR on UC3M not run yet.
+
+2026-12-17 (M2-2, EasyOCR and PaddleOCR on the UC3M crops under the revised rule (c); Colab CPU, notebooks/10_eval_easyocr.ipynb and notebooks/11_eval_paddleocr.ipynb, runs resumed across sessions; counts only; M2 not ticked):
+- Headline, `metrics.uc3m_match` (rule c revised 2026-12-16). **Post-hoc caveat applies:** the rule was chosen after the fast-plate-ocr diagnostic, so the fast-plate-ocr score is not independent of it; it was fixed before the EasyOCR and PaddleOCR runs and was not changed after their scores. Box-joining rule and engine settings as declared for the US crops.
+
+| Engine | Set | Plates | uc3m_match | Rate | Empty predictions | Secondary: wildcard-only (original rule) | Rate |
+|---|---|---|---|---|---|---|---|
+| PaddleOCR | UC3M all | 2,547 | 1,495 | 0.5870 | 63 | 0 | 0.0000 |
+| PaddleOCR | UC3M authors' test | 491 | 292 | 0.5947 | 9 | 0 | 0.0000 |
+| EasyOCR | UC3M all | 2,547 | 439 | 0.1724 | 98 | 99 | 0.0389 |
+| EasyOCR | UC3M authors' test | 491 | 78 | 0.1589 | 17 | 15 | 0.0305 |
+
+- For comparison, fast-plate-ocr (entry above): 1,313 of 2,547 (0.5155) all, 254 of 491 (0.5173) authors' test. One run per engine; no confidence intervals; not compared statistically. Not comparable with the US exact match (masked characters, wildcard or skip accepted).
+- OCR time per plate on UC3M crops:
+
+| Engine | Median | IQR | Max | Total |
+|---|---|---|---|---|
+| PaddleOCR | 2,162 ms | 1,315-3,581 ms | 179,788 ms | 8,936 s |
+| EasyOCR | 2,458 ms | 1,070-4,546 ms | 119,029 ms | 10,627 s |
+
+- **Timing caveat:** the runs were resumed across Colab sessions, so the timings mix sessions; they are not a clean latency measurement. The two max values are probably interruptions; the cause is unexplained and no cause is claimed.
+- Notebooks 10 and 11 were committed with outputs stripped; a clean Restart & Run All is not claimed for either.
