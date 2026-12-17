@@ -1,4 +1,4 @@
-"""OCR scoring plumbing (M2): match rule, edit distance, CER, the UC3M wildcard match and the US group scores. Pure functions.
+"""OCR scoring plumbing (M2): match rule, edit distance, CER, the UC3M wildcard and visible-only matches and the US group scores. Pure functions.
 
 The match rule and the label statuses are those of PLAN.md (Evaluation, M1b-5); the normaliser and the prefix split are reused from
 alpr.uslabels and alpr.uc3m. Error messages never contain the input strings (they are plate text).
@@ -63,6 +63,13 @@ def wildcard_match(pred: str, ref_masked: str) -> bool:
     ref = _ref(uc3m._text(ref_masked))
     p = normalise(pred)
     return len(p) == len(ref) and all(c == "*" or c == q for q, c in zip(p, ref))
+
+
+def uc3m_match(pred: str, ref_masked: str) -> bool:
+    """UC3M rule (c), fixed 2026-12-16: correct if `wildcard_match` holds OR the normalised prediction equals the label text with every '*'
+    removed (an engine that skips the masked characters). A label of only '*' accepts only the wildcard form (an empty prediction is never correct)."""
+    visible = _ref(uc3m._text(ref_masked)).replace("*", "")
+    return wildcard_match(pred, ref_masked) or (bool(visible) and normalise(pred) == visible)
 
 
 def _group(pairs: list[tuple[str, str]]) -> dict:

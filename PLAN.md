@@ -62,6 +62,16 @@ Rules:
   - (a) Zero-shot evaluation on all 1,975 images via `data_all.yaml`, with the authors' 395-image test split reported separately.
   - (b) An optional EU-adapted model is decided only after the zero-shot numbers. It trains only on the authors' train split with a validation slice taken from it, and is evaluated only on the 395, which are never used for tuning.
   - (c) Spanish OCR is scored by wildcard match on the text after the prefix (a prediction fits if each `*` accepts any single character), not by exact match. This is not comparable with the US exact match. The prefix is not part of the scored text.
+  - (c, revised 2026-12-16, before any EasyOCR or PaddleOCR UC3M score; see the decision log) a prediction is correct if it passes the wildcard match above OR equals the label text with every `*` removed (`metrics.uc3m_match`). The wildcard-only result is kept as a labelled secondary.
+
+- Reader preprocessing (M2-2b; professor's feedback, 2026-12-16):
+  - Methods: CLAHE, sharpening, perspective correction. Applied to UC3M crops only, not to the US crops. The three engines are each scored with and without, on the same crops; the without-preprocessing score is the control.
+  - Settings are fixed in PLAN.md before any preprocessed score (not yet declared: CLAHE clip limit and tile size, sharpening kernel and strength, the perspective target size, the order of the steps, and whether each method is tested alone or combined). They are not tuned on the UC3M test or on any other test set; if tuning is wanted it uses a validation slice declared first.
+  - Perspective correction uses the label polygon (`poly_coord`, 4 points; the 5- and 6-point plates need a stated fallback, not yet declared). That uses ground truth, so it measures what a perfect corner finder would give, not a deployable pipeline. The report says so.
+  - Scoring is the revised UC3M rule (c), the same for all variants; results are reported for the authors' 395 test and all plates, with and without, per engine.
+- Detector resolution (M2-3): imgsz 640 (control), 960, 1280 on UC3M only. The US sets were exported at 416 px (samrat_v5, florida_v6) and 640 px (usa_v1), so running the US test above its export size cannot add detail; it is not tested there. CCPD images are 720x1160 and are not part of this test. Same `model.val` settings as M2-1.
+- Model size (M3-1), hyperparameter sweep (M4-1): chosen on validation sets only; the test sets are scored once per final model.
+- Pipeline evaluation (M5-1): one fixed reader across detectors (see Crops); latency as in the M2 latency rule.
 
 ## Known limits (for the report)
 - Stage 2 training data is small; its real count is reported.
@@ -83,7 +93,9 @@ Rules:
 - Tiny boxes (area share below 0.0005): samrat_v5 113 of 1,326, florida_v6 294 of 1,494, usa_v1 6 of 1,612. Boxes above 0.5: samrat_v5 0, florida_v6 8, usa_v1 2. Median area share 0.0098, max 0.8969 (4,432 boxes, all splits).
 - The US test is 105 images from one source (samrat_v5) with 129 plates; plates from several regions were seen while labelling (not counted per region). Of the 129, 65 are confirmed labels (the main OCR score is on these).
 - US labels (M1b-5): the 21 guess labels are unconfirmed readings of blurry plates. 19 plates were too small to read and are excluded, so the OCR test favours larger, clearer plates. The 4 partial plates show only part of the plate. The labels come from an AI reading checked by the author against the sheets, not from a second independent human reader. The leak check flags 3 known numeric coincidences (a table row in notebooks/03_roboflow_audit.ipynb, also in its history, and a package hash in uv.lock), reviewed by hand and not plate text.
-- Validation is small: 92 images, 12 from Florida.
+- Validation is small: 92 images, 12 from Florida. The model-size choice (M3-1) and the sweep (M4-1) use it, so US-side differences are noisy.
+- Reader preprocessing with the label polygon is an upper bound on perspective correction, not a deployable result (M2-2b).
+- A higher detector resolution can only help where the source image has more pixels: UC3M images are up to 9,248 px, the US sets are 416/640 px (M2-3).
 - UC3M-LP: every plate has 2 masked characters (inferred from the `*` in `lp_id`); the authors altered vehicle colours and blurred characters for GDPR.
 - UC3M-LP plates are small relative to the images (median box 0.33% of the image area, 209 of 2,547 under 0.05%; images up to 9,248 px per side), so evaluating at imgsz 640 may miss many; a larger evaluation size is to be tried at M2 (not measured).
 - UC3M-LP has 9 distinct `lp_id` prefixes (AD 2,155; AN 343; BD 18; BN 13; DD 8; EN 3; DN 3; ED 3; CD 1); their meaning is unknown (not read).
@@ -181,7 +193,8 @@ One at a time; verify, tick, stop.
 - [ ] M2 Evaluation harness + baselines: metrics code; shortlist 2-3 baseline detectors, score the best; score PaddleOCR / fast-plate-ocr / EasyOCR on ground-truth crops
   - [x] M2-1 Detection baseline (notebooks/08_eval_detector.ipynb): A scored once on US test, CCPD held-out, then UC3M 1,975 and the authors' 395 (done 2026-11-15; results below)
   - [ ] M2-2 OCR scoring (notebooks/09_eval_ocr.ipynb, src/alpr/metrics.py, tests/test_metrics.py): three engines on the US crops, then the UC3M crops; CPU latency
-  - [ ] M2-3 UC3M at a larger evaluation size (1280, 1920 vs the 640 control; only after M2-1 and M2-2; GPU only with the author's approval)
+    - M2-2b Reader preprocessing (professor's feedback, added 2026-12-16; extends the reader comparison; after the three engines are scored on UC3M without it): CLAHE, sharpening and perspective correction applied to the UC3M crops only, then all three engines are scored again with and without, on the same crops with the same engine settings. Rules in the Evaluation section (Reader preprocessing). Not ticked.
+  - [ ] M2-3 Detector resolution on UC3M (professor's feedback, 2026-12-16): the baseline detector scored at imgsz 640 (control, M2-1), 960 and 1280 on UC3M (authors' 395 and all 1,975); only after M2-1 and M2-2; GPU only with the author's approval. Replaces the earlier 1280/1920 plan; 1920 is dropped (decision log).
   - Timing samples done (2026-11-15; 20 items per set, Colab CPU, 2 cores, Intel Xeon 2.20 GHz, Ultralytics 8.4.214, torch 2.14.1+cpu; run-to-run speed varies about 2x). These are timings only, no score, and the projections are arithmetic, not measured full runs. Nothing in M2 is ticked. Results are in the decision log below.
   - M2-1 results (baseline A, weights MD5 4e15fe9c09df4c3bd0e91c02c3ff18bf, HF commit 4ae32c182f083f1a60c3a8c1a19ad82b2674eea3; Ultralytics 8.4.214, `model.val` imgsz 640, conf 0.001, iou 0.6, seed 0, batch 1, device cpu; Colab 2-core Intel Xeon 2.20 GHz; images checked against the frozen manifests; one run per set; JSON per set on Drive at `reports/m2/<set>_imgsz640.json`; the checkpoint records training imgsz 640, so no second-size run):
 
@@ -198,8 +211,11 @@ One at a time; verify, tick, stop.
   - To do (notebook 09): the version at HEAD was committed with saved outputs, `INSTALL = True` and an out-of-order run, so it must be replaced by a clean Restart and Run All before M2 is ticked.
   - Standing rule (M2 and later): each OCR engine gets its own notebook file (one for fast-plate-ocr, one for EasyOCR, one for PaddleOCR), with no `ENGINE` switch inside a shared notebook. Notebook 09 becomes the fast-plate-ocr one. Renaming and splitting are not done yet; the names of the other two are decided when they are written.
 - [ ] M3 Stage 1: train on CCPD, resumable on Colab
+  - [ ] M3-1 Model size (professor's feedback, 2026-12-16): YOLO nano vs small, same data, seed, epochs and settings, compared on the validation sets only (CCPD validation 997; US validation 92 is small and noisy). Small is used only if it beats nano by the margin declared before the runs (the margin is not yet declared). Test sets are not used for this choice. Size in parameters, GFLOPs and CPU latency is reported with it (the nano choice is driven by the CPU deployment).
 - [ ] M4 Stage 2: fine-tune on US/EU-weighted mix; US/EU-only ablation; Chinese held-out report; error analysis
+  - [ ] M4-1 Hyperparameter sweep (professor's feedback, 2026-12-16): scored on validation sets only (CCPD validation, US validation), never on a test set. The search space (parameters, ranges or values, number of trials, metric, seed) is written into PLAN.md before the first trial; it is not widened afterwards. Every trial is reported, not only the best. Limited by the free T4.
 - [ ] M5 Pipeline: detect -> crop -> OCR CLI; final engine choice
+  - [ ] M5-1 Pipeline evaluation with timing (professor's feedback, 2026-12-16): the chosen detector and the chosen reader run end to end on the US test, UC3M and CCPD held-out; end-to-end exact match (UC3M by the revised rule c) and per-stage and total CPU latency per image (detector, crop, reader), with the machine printed, several repeats, median and spread. Compared with the 500 ms ceiling; reported, not tuned.
 - [ ] M6 Report + deploy: README tables with reproduce commands, ONNX export, minimal Gradio Space (CPU)
 - [ ] M7 (optional, last) Video/webcam inference
 - [ ] M8 (optional) Post-submission cleanup: move training/eval logic from notebooks into src/alpr CLIs, keep notebooks as thin reports, verify results match the tagged submission
@@ -349,3 +365,15 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 
 - Empty predictions per group: confirmed 2 of 65 (includes the partial plates); partial 0 of 4; guess 0 of 21; unreadable 21 of 40; not_plate 0 of 3 (23 in total).
 - Confirmed plates with a non-empty prediction: exact 50 of 63 (0.7937).
+
+2026-12-16 (M2-2, Spanish scoring rule; author's decision, made before any EasyOCR or PaddleOCR UC3M score):
+- Rule (c) revised: a UC3M prediction is correct if, after normalisation and on the text after the prefix, it (1) passes the declared wildcard match (equal length, each `*` accepts one character) OR (2) equals the label text with every `*` removed. Code: `metrics.uc3m_match`, test `test_uc3m_match`. A label of only `*` accepts only form (1).
+- Reason: the fast-plate-ocr diagnostic (2026-12-14) showed the model mostly skips the masked characters, so equal-length matching measured length, not reading. Form (2) accepts engines that skip them; form (1) accepts engines that read something in their place.
+- **Post-hoc caveat:** the rule was chosen after seeing the post-hoc diagnostic on fast-plate-ocr (prediction equals the label with `*` removed in 1,284 of 2,547 plates, 245 of 491 test plates). It is not independent of that result. It is fixed before any EasyOCR or PaddleOCR UC3M run and is not to be changed after their scores.
+- Secondary, labelled: the wildcard-only fast-plate-ocr result under the original rule, 29 of 2,547 (0.0114; 9 of 491 on the authors' test plates), stays on record as a length-mismatch artifact, not reading accuracy. Every UC3M table reports the revised rule as the headline and the wildcard-only number beside it, labelled.
+- Not done: the fast-plate-ocr UC3M score under the revised rule is not computed yet; notebook 09 still calls `wildcard_match`.
+
+2026-12-16 (professor's feedback added to the plan; no code, no score; author's decisions):
+- Added: M2-2b reader preprocessing (CLAHE, sharpening, perspective correction, UC3M only, all three engines with and without; settings fixed before scoring; no tuning on test); M2-3 reworked as detector resolution 640/960/1280 on UC3M; M3-1 nano vs small on validation; M4-1 hyperparameter sweep on validation with the search space declared first; M5-1 pipeline evaluation with timing.
+- M2-3: the earlier 1280/1920 sizes are replaced by 640/960/1280 (author's decision). UC3M only: the US sets were exported at 416/640 px, so a higher resolution cannot add detail there.
+- Still open (to declare before the related run, in the sections above): preprocessing settings and the polygon fallback for 5- and 6-point plates; the nano-vs-small margin; the sweep search space.

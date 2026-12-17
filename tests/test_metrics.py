@@ -57,6 +57,18 @@ def test_wildcard_match():
     assert m.wildcard_match("ab", "ab")                 # no '-' : all of it is text
 
 
+def test_uc3m_match():
+    ref = "AD-1*3*"                                     # text "1*3*", visible "13"
+    assert m.uc3m_match("1234", ref)                    # wildcard form
+    assert m.uc3m_match("13", ref)                      # visible-only form (masked characters skipped)
+    assert m.uc3m_match("1 3", ref)                     # normalised
+    assert not m.uc3m_match("123", ref)                 # neither length 4 nor equal to "13"
+    assert not m.uc3m_match("14", ref)                  # wrong visible character
+    assert not m.uc3m_match("", ref)                    # empty prediction is wrong
+    assert not m.uc3m_match("", "AD-**")                # all-masked label: only the wildcard form can match
+    assert m.uc3m_match("ab", "AD-**")
+
+
 def test_errors_do_not_echo_inputs():
     with pytest.raises(ValueError) as e:
         m.cer("zq1", "-.-")
