@@ -65,10 +65,16 @@ Rules:
   - (c, revised 2026-12-16, before any EasyOCR or PaddleOCR UC3M score; see the decision log) a prediction is correct if it passes the wildcard match above OR equals the label text with every `*` removed (`metrics.uc3m_match`). The wildcard-only result is kept as a labelled secondary.
 
 - Reader preprocessing (M2-2b; professor's feedback, 2026-12-16):
-  - Methods: CLAHE, sharpening, perspective correction. Applied to UC3M crops only, not to the US crops. The three engines are each scored with and without, on the same crops; the without-preprocessing score is the control.
-  - Settings are fixed in PLAN.md before any preprocessed score (not yet declared: CLAHE clip limit and tile size, sharpening kernel and strength, the perspective target size, the order of the steps, and whether each method is tested alone or combined). They are not tuned on the UC3M test or on any other test set; if tuning is wanted it uses a validation slice declared first.
-  - Perspective correction uses the label polygon (`poly_coord`, 4 points; the 5- and 6-point plates need a stated fallback, not yet declared). That uses ground truth, so it measures what a perfect corner finder would give, not a deployable pipeline. The report says so.
-  - Scoring is the revised UC3M rule (c), the same for all variants; results are reported for the authors' 395 test and all plates, with and without, per engine.
+  - Methods: CLAHE, sharpening, perspective correction. The three engines are each scored on the same crops; the `none` variant is the control. Declared 2026-12-17, before any preprocessed score.
+  - Settings (fixed; not tuned on the UC3M test, the US crops or any other test set; any tuning would use a validation slice declared first):
+    - CLAHE: OpenCV, clip limit 2.0, 8x8 tiles, applied to the L channel (Lab).
+    - Sharpening: unsharp mask, Gaussian sigma 1.0, amount 1.0.
+    - Perspective correction (UC3M only): warp the 4 labelled polygon corners to an upright rectangle sized from the polygon's edge lengths, no resizing. 5- and 6-point polygons fall back to the ordinary crop; the number of plates that fell back is reported.
+    - Order when combined: perspective, then CLAHE, then sharpening.
+  - Variants: none, CLAHE, sharpening, both (CLAHE then sharpening). UC3M additionally: perspective alone and all three. Every variant is reported.
+  - Sets: US, the 129 crops, for every variant except those with perspective (not run on US); UC3M, the authors' test split (491 plates).
+  - Perspective correction uses the label polygon (`poly_coord`). That uses ground truth, so it measures what a perfect corner finder would give, not a deployable pipeline. The report says so.
+  - Scoring: US as declared (exact match, CER); UC3M by the revised rule (c), the same for all variants; per engine.
 - Detector resolution (M2-3): imgsz 640 (control), 960, 1280 on UC3M only. The US sets were exported at 416 px (samrat_v5, florida_v6) and 640 px (usa_v1), so running the US test above its export size cannot add detail; it is not tested there. CCPD images are 720x1160 and are not part of this test. Same `model.val` settings as M2-1.
 - Model size (M3-1), hyperparameter sweep (M4-1): chosen on validation sets only; the test sets are scored once per final model.
 - Pipeline evaluation (M5-1): one fixed reader across detectors (see Crops); latency as in the M2 latency rule.
@@ -193,7 +199,7 @@ One at a time; verify, tick, stop.
 - [ ] M2 Evaluation harness + baselines: metrics code; shortlist 2-3 baseline detectors, score the best; score PaddleOCR / fast-plate-ocr / EasyOCR on ground-truth crops
   - [x] M2-1 Detection baseline (notebooks/08_eval_detector.ipynb): A scored once on US test, CCPD held-out, then UC3M 1,975 and the authors' 395 (done 2026-11-15; results below)
   - [ ] M2-2 OCR scoring (notebooks/09_eval_ocr.ipynb, src/alpr/metrics.py, tests/test_metrics.py): three engines on the US crops, then the UC3M crops; CPU latency
-    - M2-2b Reader preprocessing (professor's feedback, added 2026-12-16; extends the reader comparison; after the three engines are scored on UC3M without it): CLAHE, sharpening and perspective correction applied to the UC3M crops only, then all three engines are scored again with and without, on the same crops with the same engine settings. Rules in the Evaluation section (Reader preprocessing). Not ticked.
+    - M2-2b Reader preprocessing (professor's feedback, added 2026-12-16; extends the reader comparison; after the three engines are scored on UC3M without it): CLAHE, sharpening (US and UC3M) and perspective correction (UC3M only) with the settings declared in the Evaluation section; all three engines are scored on the US 129 crops and the UC3M authors' test split (491 plates) with every variant, same engine settings. Rules in the Evaluation section (Reader preprocessing). Not ticked.
   - [ ] M2-3 Detector resolution on UC3M (professor's feedback, 2026-12-16): the baseline detector scored at imgsz 640 (control, M2-1), 960 and 1280 on UC3M (authors' 395 and all 1,975); only after M2-1 and M2-2; GPU only with the author's approval. Replaces the earlier 1280/1920 plan; 1920 is dropped (decision log).
   - Timing samples done (2026-11-15; 20 items per set, Colab CPU, 2 cores, Intel Xeon 2.20 GHz, Ultralytics 8.4.214, torch 2.14.1+cpu; run-to-run speed varies about 2x). These are timings only, no score, and the projections are arithmetic, not measured full runs. Nothing in M2 is ticked. Results are in the decision log below.
   - M2-1 results (baseline A, weights MD5 4e15fe9c09df4c3bd0e91c02c3ff18bf, HF commit 4ae32c182f083f1a60c3a8c1a19ad82b2674eea3; Ultralytics 8.4.214, `model.val` imgsz 640, conf 0.001, iou 0.6, seed 0, batch 1, device cpu; Colab 2-core Intel Xeon 2.20 GHz; images checked against the frozen manifests; one run per set; JSON per set on Drive at `reports/m2/<set>_imgsz640.json`; the checkpoint records training imgsz 640, so no second-size run):
@@ -409,3 +415,8 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 
 - **Timing caveat:** the runs were resumed across Colab sessions, so the timings mix sessions; they are not a clean latency measurement. The two max values are probably interruptions; the cause is unexplained and no cause is claimed.
 - Notebooks 10 and 11 were committed with outputs stripped; a clean Restart & Run All is not claimed for either.
+
+2026-12-17 (M2-2b, preprocessing declaration; author's decision, before any preprocessed score; no code, no score):
+- Settings, order, variants and sets are fixed in the Evaluation section (Reader preprocessing). This closes the "not yet declared" items and the 5- and 6-point polygon fallback listed as open on 2026-12-16.
+- **Changes from the 2026-12-16 wording:** (1) CLAHE and sharpening are now also run on the US 129 crops (previously UC3M only); perspective stays UC3M only. (2) The UC3M set is the authors' test split, 491 plates, not also all 2,547 plates. Neither change was made after seeing any preprocessed score.
+- Perspective with the label polygon is an upper bound, not a deployable result (unchanged).
