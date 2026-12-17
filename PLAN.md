@@ -80,6 +80,7 @@ Rules:
 - Pipeline evaluation (M5-1): one fixed reader across detectors (see Crops); latency as in the M2 latency rule.
 
 ## Known limits (for the report)
+- Perspective correction (M2-2b): corner ordering is by geometry (top-left = smallest x+y, bottom-right = largest x+y, and so on) and can fail for plate tilts near 45 degrees or more. 4-point polygons with an edge under 1 px or an area under 1 px2 fall back to the ordinary crop and are counted apart from the 5- and 6-point fallbacks.
 - Stage 2 training data is small; its real count is reported.
 - The EU test covers one country (Spain).
 - The US test mixes image quality, and OCR excludes unreadable plates, so its score leans toward easier images. It also mixes regions (seen while labelling: US, UK, German, Australian, Dubai and Thai plates), so it is not a US-only test.
