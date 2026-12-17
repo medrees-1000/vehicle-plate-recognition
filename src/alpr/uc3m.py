@@ -3,6 +3,7 @@
 CLI:
     python -m alpr.uc3m download LOCAL_ZIP DRIVE_ZIP   (skips if the Drive copy already has the right MD5)
     python -m alpr.uc3m yolo ZIP OUT_TAR               (streams the zip; writes OUT_TAR + uc3m_labels.csv + <OUT>.dropped.csv)
+    python -m alpr.uc3m polygons ZIP LABELS_CSV OUT_CSV  (test-split polygons for perspective correction; box-checked; numbers only)
     python -m alpr.uc3m copy OUT_TAR DRIVE_DIR         (tar and both CSVs to Drive via .part, MD5 of each copy checked)
 uc3m_labels.csv holds partial plate text: Drive only, never print, commit or share it.
 """
@@ -211,6 +212,51 @@ def to_yolo_tar(zip_path: str | Path, out_tar: str | Path) -> tuple[Counter, Cou
     return kept_img, kept_plates, dropped
 
 
+def polygons(zip_path: str | Path, labels_csv: str | Path, out_csv: str | Path, split: str = "test") -> int:
+    """Label polygons of one split for perspective correction (M2-2b). The converted tar and uc3m_labels.csv keep only boxes, so
+    the polygons are read from the zip's JSONs (only that split's, by member). Checked per plate: same plate count per image, same
+    image size, and the polygon's bounding rectangle (clipped as in check_item) equals the labels-file box within 1e-5; any
+    mismatch raises ValueError (no plate text in the message). Writes out_csv (via .part): image_id, split, plate_index, n_points,
+    poly ("x y;x y;..."). Numbers only, no plate text. Returns the number of plates written."""
+    with open(labels_csv, newline="", encoding="utf-8") as f:
+        rows = [r for r in csv.DictReader(f) if r["split"] == split]
+    if not rows:
+        raise ValueError(f"no {split} plates in the labels file")
+    by_img: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for r in rows:
+        by_img[r["image_id"]].append(r)
+    out_csv = Path(out_csv)
+    part = out_csv.with_name(out_csv.name + ".part")
+    try:
+        _write_polygons(zip_path, by_img, split, part)
+    except Exception:
+        part.unlink(missing_ok=True)
+        raise
+    part.rename(out_csv)
+    return sum(len(g) for g in by_img.values())
+
+
+def _write_polygons(zip_path: str | Path, by_img: dict[str, list[dict[str, str]]], split: str, part: Path) -> None:
+    with zipfile.ZipFile(zip_path) as z, open(part, "w", newline="", encoding="utf-8") as f:
+        member = {PurePosixPath(m).stem: m for m in z.namelist() if PurePosixPath(m).parent.name == split and m.endswith(".json")}
+        w_ = csv.writer(f)
+        w_.writerow(["image_id", "split", "plate_index", "n_points", "poly"])
+        for image_id, grp in sorted(by_img.items()):
+            grp.sort(key=lambda r: int(r["plate_index"]))
+            if image_id not in member:
+                raise ValueError(f"{split}/{image_id}: no JSON in the zip")
+            w, h, parsed = _parse(z.read(member[image_id]))
+            if len(parsed) != len(grp) or [int(r["plate_index"]) for r in grp] != list(range(len(grp))):
+                raise ValueError(f"{split}/{image_id}: plate count or index differs from the labels file")
+            for r, (pts, _, _) in zip(grp, parsed):
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                x1, x2, y1, y2 = max(0.0, min(xs)), min(float(w), max(xs)), max(0.0, min(ys)), min(float(h), max(ys))
+                box = ((x1 + x2) / 2 / w, (y1 + y2) / 2 / h, (x2 - x1) / w, (y2 - y1) / h)
+                if (w, h) != (int(r["image_w"]), int(r["image_h"])) or any(abs(a - float(r[k])) > 1e-5 for a, k in zip(box, ("cx", "cy", "w", "h"))):
+                    raise ValueError(f"{split}/{image_id} plate {r['plate_index']}: polygon box differs from the labels file")
+                w_.writerow([image_id, split, r["plate_index"], len(pts), ";".join(f"{x!r} {y!r}" for x, y in pts)])
+
+
 def put(out_tar: str | Path, drive_dir: str | Path, min_free_gb: float = MIN_FREE_GB) -> None:
     """Copy the tar and its two CSVs into drive_dir (stops if less than min_free_gb is free); MD5 of every copy checked."""
     out_tar, drive_dir = Path(out_tar), Path(drive_dir)
@@ -236,6 +282,10 @@ def main(argv: list[str] | None = None) -> None:
     y = sub.add_parser("yolo")
     y.add_argument("zip")
     y.add_argument("out")
+    g = sub.add_parser("polygons")
+    g.add_argument("zip")
+    g.add_argument("labels_csv")
+    g.add_argument("out_csv")
     c = sub.add_parser("copy")
     c.add_argument("out")
     c.add_argument("drive_dir")
@@ -251,6 +301,8 @@ def main(argv: list[str] | None = None) -> None:
         print("kept images per split:", dict(sorted(kept_img.items())), "| kept plates per split:", dict(sorted(kept_plates.items())))
         print("dropped per (reason, split):", dict(sorted(Counter((r[2], r[1]) for r in dropped).items())))
         print("images with EXIF orientation other than 1: 0 (any would have stopped the run)")
+    elif a.cmd == "polygons":
+        print(f"{polygons(a.zip, a.labels_csv, a.out_csv)} test polygons written to {a.out_csv}; MD5 {ccpd.file_md5(a.out_csv)}")
     else:
         put(a.out, a.drive_dir)
 

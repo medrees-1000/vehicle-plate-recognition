@@ -49,12 +49,26 @@ def _order(pts: np.ndarray) -> np.ndarray:
     return pts[[s.argmin(), d.argmin(), s.argmax(), d.argmax()]]
 
 
+def tight_box(poly: list[tuple[float, float]], w: int, h: int) -> tuple[int, int, int, int]:
+    """Pixel box (x1, y1, x2, y2) of the polygon's bounding rectangle: floor of the minima, ceil of the maxima, clipped to the
+    image, no margin. This is the "tight" crop (any number of points). Raises ValueError for non-finite points or an empty box."""
+    pts = np.asarray(poly, dtype=np.float64)
+    if pts.ndim != 2 or pts.shape[1] != 2 or len(pts) < 3 or not np.isfinite(pts).all():
+        raise ValueError("bad polygon points")
+    x1, y1 = np.floor(pts.min(0)).astype(int)
+    x2, y2 = np.ceil(pts.max(0)).astype(int)
+    x1, y1, x2, y2 = max(int(x1), 0), max(int(y1), 0), min(int(x2), w), min(int(y2), h)
+    if x2 - x1 < 1 or y2 - y1 < 1:
+        raise ValueError("empty tight box")
+    return x1, y1, x2, y2
+
+
 def perspective_crop(img: np.ndarray, poly: list[tuple[float, float]], fallback: np.ndarray) -> tuple[np.ndarray, str]:
     """Warp the 4 polygon corners (full-image pixel coordinates) to an upright rectangle; no resizing.
 
     Width = longer of the top and bottom edges, height = longer of the left and right edges, each rounded (at least 1 px).
     Returns (crop, reason), reason one of "warped", "not_4_points" (the 5- and 6-point plates) or "degenerate" (a 4-point polygon
-    with an edge under 1 px or an area under 1 px2). In the last two cases `fallback` (the caller's ordinary crop) is returned
+    with an edge under 1 px or an area under 1 px2). In the last two cases `fallback` (the caller's crop to use instead; the tight crop in M2-2b) is returned
     unchanged and the caller counts the reasons. Raises ValueError for a bad image or non-finite points.
     """
     _check(img)

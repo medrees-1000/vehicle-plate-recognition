@@ -173,3 +173,41 @@ def test_plate_matches() -> None:
     assert uc3m.plate_matches(a, b, 3) == [(0, 0, False)]
     assert uc3m.plate_matches(a, b, 4) == []
     assert uc3m.plate_matches(a, b, 5) == [(0, 3, True), (1, 0, False), (1, 3, False)]  # only the identical plate has the same mask
+
+
+def _labels_csv(path: Path, rows: list[tuple]) -> None:
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(uc3m.LABEL_COLS)
+        w.writerows(rows)
+
+
+def test_polygons_written_and_checked(tmp_path: Path) -> None:
+    second = [[60, 10], [90, 10], [90, 30], [60, 30], [60, 20]]  # 5 points
+    make_zip(tmp_path / "z.zip", {"test/c.json": lab([GOOD, second]), "test/c.jpg": jpg(), "train/a.json": lab([GOOD])})
+    boxes = [b for b, _, _ in uc3m.check_item(lab([GOOD, second]), jpg())[1]]
+    rows = [("c", "test", i, "AA-12**567", 5, *(f"{v:.6f}" for v in box), 100, 80) for i, box in enumerate(boxes)]
+    _labels_csv(tmp_path / "l.csv", rows + [("a", "train", 0, "AA-12**567", 5, 0.3, 0.4, 0.4, 0.2, 100, 80)])
+    assert uc3m.polygons(tmp_path / "z.zip", tmp_path / "l.csv", tmp_path / "p.csv") == 2   # train rows are ignored
+    out = list(csv.DictReader(open(tmp_path / "p.csv", newline="", encoding="utf-8")))
+    assert [(r["plate_index"], r["n_points"]) for r in out] == [("0", "4"), ("1", "5")]
+    assert out[0]["poly"] == "10.0 20.0;50.0 22.0;52.0 40.0;11.0 38.0" and "AA" not in open(tmp_path / "p.csv").read()
+    assert not (tmp_path / "p.csv.part").exists()
+
+
+@pytest.mark.parametrize("bad", ["box", "count", "missing"])
+def test_polygons_mismatch_raises(tmp_path: Path, bad: str) -> None:
+    items = {"test/c.json": lab([GOOD]), "test/c.jpg": jpg()}
+    box = uc3m.check_item(lab([GOOD]), jpg())[1][0][0]
+    row = ("c", "test", 0, "AA-12**567", 5, *(f"{v:.6f}" for v in box), 100, 80)
+    if bad == "box":
+        row = ("c", "test", 0, "AA-12**567", 5, 0.5, 0.5, 0.2, 0.2, 100, 80)
+    if bad == "count":
+        items["test/c.json"] = lab([GOOD, GOOD])
+    if bad == "missing":
+        items = {"test/other.json": lab([GOOD])}
+    make_zip(tmp_path / "z.zip", items)
+    _labels_csv(tmp_path / "l.csv", [row])
+    with pytest.raises(ValueError):
+        uc3m.polygons(tmp_path / "z.zip", tmp_path / "l.csv", tmp_path / "p.csv")
+    assert not (tmp_path / "p.csv").exists() and not (tmp_path / "p.csv.part").exists()

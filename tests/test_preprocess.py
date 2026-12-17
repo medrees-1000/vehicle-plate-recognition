@@ -101,3 +101,11 @@ def test_perspective_nonfinite_raises():
     img, _ = _scene()
     with pytest.raises(ValueError):
         p.perspective_crop(img, [(0, 0), (float("nan"), 1), (5, 5), (9, 0)], np.zeros((5, 5, 3), np.uint8))
+
+
+def test_tight_box():
+    assert p.tight_box([(10.2, 20.7), (50.1, 22.0), (52.9, 40.3), (11.0, 38.0)], 100, 80) == (10, 20, 53, 41)
+    assert p.tight_box([(-3, -2), (10, -2), (10, 5)], 100, 80) == (0, 0, 10, 5)   # clipped to the image
+    for bad in ([(5, 5), (5, 5), (5, 5)], [(0, 0), (float("nan"), 1), (5, 5)], [(0, 0), (9, 9)], [(200, 10), (210, 10), (210, 20)]):
+        with pytest.raises(ValueError):
+            p.tight_box(bad, 100, 80)
