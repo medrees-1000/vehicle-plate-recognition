@@ -431,3 +431,28 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 2026-12-17 (M2-2b, fallback crop changed; author's decision, before any preprocessed score; no code run on real data, no score):
 - In the perspective variants, polygons that are not 4 points (5 and 6 points) and degenerate 4-point polygons now fall back to the `tight` crop (polygon bounding rectangle, no margin, no warp), not to the ordinary margin crop. Reason: the fallback plates then have the same no-margin crop as the warped ones, so `perspective` vs `tight` (and `perspective+both` vs `tight+both`) differ only on the warped plates. This replaces the fallback in the 2026-12-17 declaration entries above.
 - Code: `preprocess.perspective_crop` returns the `fallback` array it is given with a reason; the notebooks pass the tight crop. The function and its tests are unchanged (the docstring names the tight crop).
+
+2026-12-19 (M2-2b, UC3M results for all three engines and 8 variants; Colab CPU, notebooks/12_preproc_fastplate.ipynb, 13_preproc_easyocr.ipynb, 14_preproc_paddleocr.ipynb; counts only; M2-2b not ticked, US results follow in a separate entry):
+- Set: UC3M authors' test split, 491 plates. Metric: `metrics.uc3m_match` (rule c revised; the post-hoc caveat applies). Exact counts correct, empty predictions in brackets. Variants as declared in the Evaluation section.
+
+| Variant | fast-plate-ocr | EasyOCR | PaddleOCR |
+|---|---|---|---|
+| none | 254 (0) | 78 (17) | 292 (9) |
+| clahe | 225 (0) | 71 (9) | 329 (4) |
+| sharpen | 241 (0) | 70 (20) | 330 (14) |
+| both | 214 (0) | 78 (10) | 347 (8) |
+| tight | 260 (0) | 71 (23) | 333 (9) |
+| tight+both | 266 (5) | 82 (20) | 378 (9) |
+| perspective | 271 (3) | 129 (19) | 392 (7) |
+| perspective+both | 261 (10) | 131 (21) | 403 (9) |
+
+- Secondary, wildcard-only counts (none, clahe, sharpen, both, tight, tight+both, perspective, perspective+both): fast-plate-ocr 9, 3, 7, 2, 6, 2, 3, 0; EasyOCR 15, 19, 13, 17, 15, 14, 35, 46; PaddleOCR 0, 2, 0, 1, 2, 1, 2, 0.
+- Perspective fallback reasons (same for `perspective` and `perspective+both`, all three engines): warped 465, not_4_points 24, degenerate 2. The 26 fallbacks use the tight crop.
+- OCR time per plate, median, `none` / `perspective+both`: fast-plate-ocr 53 / 53 ms; EasyOCR 2,214 / 1,142 ms; PaddleOCR 2,232 / 1,088 ms. Total OCR time for `none`: fast-plate-ocr 30 s, EasyOCR 1,911 s, PaddleOCR 1,800 s. Max values (up to 67 s) are unexplained; no cause is claimed.
+- **Timing caveat:** fast-plate-ocr and EasyOCR ran in one session. PaddleOCR was resumed across sessions (1,643 of 3,928 rows existed), so its timings mix sessions; they are not a clean latency measurement.
+- Notes:
+  - The control (`none`) reproduces the earlier UC3M authors-test scores for all three engines (254, 78, 292).
+  - Perspective crops use the labelled corners, so they are an upper bound, not deployable.
+  - `tight` vs `none` isolates the margin; `perspective` vs `tight` and `perspective+both` vs `tight+both` isolate the warp.
+  - Single runs, no confidence intervals; differences are not tested statistically.
+- Notebooks 12, 13 and 14 are committed with outputs stripped; a clean Restart & Run All is not claimed for any of them.
