@@ -495,7 +495,26 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 - Run provenance: training ran in an earlier session; these scores come from one top-to-bottom run of the notebook on a fresh GPU runtime in which the finished-run guard skipped training. No clean Restart & Run All that includes training is claimed. The notebook is committed with outputs stripped.
 - M3-1 (nano vs small) is not done: the margin is still not declared, and the small run has not started.
 
-2026-12-20 (nano detector on the four frozen test sets, settings declared before any test score; notebooks/17_eval_detector_ccpd_nano.ipynb, not run):
+2026-12-20 (nano detector on the four frozen test sets, settings declared before any test score; notebooks/17_eval_detector_ccpd_nano.ipynb; run on Colab, results in the next entry):
 - Same code path and settings as M2-1 (notebook 08 helpers copied): `model.val`, imgsz 640, conf 0.001, iou 0.6, seed 0, batch 1, device cpu; US test 105, CCPD held-out 300, UC3M authors' 395, UC3M all 1,975, each scored once (JSON per set under `reports/m3/` on Drive; a finished set is skipped). CPU runtime; no GPU.
 - Known differences from the baseline run: Ultralytics 8.4.250 (pinned; the baseline was scored on 8.4.214), nano `best.pt` MD5 66121d77e129e559240a229480e4d3b0. The Colab CPU model and speed are printed and may differ from the baseline's.
 
+2026-12-20 (CCPD-only nano detector (stage 1, `best.pt` MD5 66121d77e129e559240a229480e4d3b0) on the four frozen test sets; notebooks/17_eval_detector_ccpd_nano.ipynb, run once on Colab CPU; numbers only, no cause claimed):
+- Settings: `model.val`, imgsz 640, conf 0.001, iou 0.6, seed 0, batch 1, device cpu; Ultralytics 8.4.250, torch 2.14.1+cpu, Colab CPU AMD EPYC 7B12, 2 cores. Each set scored once; frozen manifests checked by the notebook; JSON per set on Drive at `reports/m3/ccpd_nano_<set>_imgsz640.json`. The margin for M3-1 was declared before this run (commit 15afc20).
+- Nano vs baseline A (M2-1 numbers; A was scored on Ultralytics 8.4.214, Colab CPU Intel Xeon 2.20 GHz, so the times are not comparable):
+
+| Set | Images / plates | Model | mAP50 | mAP50-95 | Precision | Recall | val time |
+|---|---|---|---|---|---|---|---|
+| US test | 105 / 129 | nano (CCPD only) | 0.6941 | 0.4117 | 0.8935 | 0.5969 | 23 s |
+| | | baseline A | 0.8245 | 0.5248 | 0.9554 | 0.7674 | 66 s |
+| CCPD held-out | 300 / 300 | nano (CCPD only) | 0.9955 | 0.8687 | 0.9930 | 0.9967 | 31 s |
+| | | baseline A | 0.8910 | 0.5742 | 0.9655 | 0.8403 | 119 s |
+| UC3M authors' test | 395 / 491 | nano (CCPD only) | 0.7762 | 0.3259 | 0.8971 | 0.6701 | 89 s |
+| | | baseline A | 0.8928 | 0.4495 | 0.9608 | 0.8208 | 255 s |
+| UC3M all | 1,975 / 2,547 | nano (CCPD only) | 0.7340 | 0.3044 | 0.8623 | 0.6470 | 476 s |
+| | | baseline A | 0.8580 | 0.4192 | 0.9238 | 0.8142 | 1,334 s |
+
+- Differences, nano minus baseline A (mAP50 / mAP50-95 / recall): US -0.1304 / -0.1131 / -0.1705; CCPD held-out +0.1045 / +0.2945 / +0.1564; UC3M authors' test -0.1166 / -0.1236 / -0.1507; UC3M all -0.1240 / -0.1148 / -0.1672.
+- In-domain gap of the nano detector, mAP50-95 (mAP50 in brackets): CCPD train 0.8821 (0.9895), CCPD val 0.8760 (0.9997), CCPD held-out 0.8687 (0.9955). The train and val numbers are from the M3 entry (GPU, batch 32); the held-out number is from this run (CPU, batch 1). Whether that difference in device and batch matters has not been measured.
+- Caveats: single runs, one seed, no confidence intervals. The US test is small (105 photos, 129 plates) and mixes regions (US, UK, German, Australian, Dubai, Thai plates seen while labelling), so its numbers are noisy. Baseline A was trained on European and Indian plate sets and may have seen our test images (unverifiable; it can only inflate its score, Baseline rule). The Ultralytics version differs between the two runs (8.4.250 vs 8.4.214), as do the Colab CPU and the torch build. The CCPD held-out is from the same collection as the nano's training data, so that row is in-domain; the US and UC3M rows are out-of-domain for it. The 300 CCPD held-out images are stratified by label (about 37 per label).
+- Not done here: OCR, the pipeline, M3-1 (small not trained), stage 2.
