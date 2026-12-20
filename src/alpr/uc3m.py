@@ -1,4 +1,5 @@
-"""UC3M-LP (Spanish plates) data plumbing. Test set only: never train on it, never share converted copies.
+"""UC3M-LP (Spanish plates) data plumbing. Evaluation set; the authors' train split is also used for stage-2 training (M4) through
+alpr.stage2 (which excludes the leaked images and holds out a validation slice). Never share converted copies.
 
 CLI:
     python -m alpr.uc3m download LOCAL_ZIP DRIVE_ZIP   (skips if the Drive copy already has the right MD5)
