@@ -494,3 +494,8 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 - Caveats: train and val come from the same collection (CCPD, re-split by plate and dHash bundle, M1b-1), so these scores say nothing about other domains; the held-out CCPD, US and UC3M sets are not scored here. Single run, one seed, no confidence intervals. The train-split score is reported as training accuracy (for the gap against held-out later); no cause is claimed for how it compares with val. The val score here (0.8760) differs from the epoch-30 value in `results.csv` (0.8777); no cause is claimed.
 - Run provenance: training ran in an earlier session; these scores come from one top-to-bottom run of the notebook on a fresh GPU runtime in which the finished-run guard skipped training. No clean Restart & Run All that includes training is claimed. The notebook is committed with outputs stripped.
 - M3-1 (nano vs small) is not done: the margin is still not declared, and the small run has not started.
+
+2026-12-20 (nano detector on the four frozen test sets, settings declared before any test score; notebooks/17_eval_detector_ccpd_nano.ipynb, not run):
+- Same code path and settings as M2-1 (notebook 08 helpers copied): `model.val`, imgsz 640, conf 0.001, iou 0.6, seed 0, batch 1, device cpu; US test 105, CCPD held-out 300, UC3M authors' 395, UC3M all 1,975, each scored once (JSON per set under `reports/m3/` on Drive; a finished set is skipped). CPU runtime; no GPU.
+- Known differences from the baseline run: Ultralytics 8.4.250 (pinned; the baseline was scored on 8.4.214), nano `best.pt` MD5 66121d77e129e559240a229480e4d3b0. The Colab CPU model and speed are printed and may differ from the baseline's.
+
