@@ -235,6 +235,13 @@ One at a time; verify, tick, stop.
     - Cost (arithmetic from M3's 302 s per epoch over 17,553 images, about 0.0172 s per image-epoch; not measured for stage 2): about 84 s per epoch, about 1 h per 40-epoch run including a one-off 5 to 10 min cache build for the large UC3M images (a guess). Planned runs: 2 base + 3 further sweep trials + 1 rerun of (3) = 6 runs, about 6 to 7 GPU-hours on the free T4. (Changed 2026-12-21: 3 runs, the 2 base runs and 1 trial; see the decision log.)
     - Checked in the Ultralytics 8.4.250 source (2026-12-20, read, not run): `freeze=10` freezes modules 0 to 9 (the whole yolov8n backbone; the neck and Detect head stay trainable; `.dfl` is always frozen); `lr0` is used when `optimizer='AdamW'` is set; and BatchNorm statistics in frozen layers do not update, because the trainer puts those BatchNorm2d modules in eval mode at the start of every epoch (`_model_train`).
   - [ ] M4-1 Hyperparameter sweep (professor's feedback, 2026-12-16): scored on validation sets only (CCPD validation, US validation), never on a test set. The search space (parameters, ranges or values, number of trials, metric, seed) is written into PLAN.md before the first trial; it is not widened afterwards. Every trial is reported, not only the best. Limited by the free T4. **Search space declared 2026-12-20, before the first trial:** detector (4) only; `lr0` in {0.002, 0.0005} x `freeze` in {0, 10} = 4 trials, the base case (`lr0` 0.002, `freeze` 0) is one of them; everything else fixed as in the M4 design (nano, imgsz 640, 40 epochs, batch 32, seed 0, AdamW with `momentum` 0.9 and `warmup_bias_lr` 0.0, default augmentation, same data and validation set); metric = mAP50-95 on the combined validation set (US 92 + UC3M slice) at each trial's best epoch; the trial with the highest value wins, a tie to four decimals goes to the base case; no margin is declared, so the winner can be within noise; every trial is reported. The space is not widened afterwards. **Changed 2026-12-21, before any further run (a change to the declared plan, made because of time; not post-hoc selection):** only the base case and one trial are run, both detector (4): the trial is `lr0` 0.0005, `freeze` 0 (run `ccpd_then_useu_lr0.0005_fr0`). (`lr0` 0.002, `freeze` 10), (`lr0` 0.0005, `freeze` 10) and the rerun of (3) are not run. The winner rule and "every trial is reported" are unchanged; see the decision log.
+  - Final detectors (2026-12-21; chosen on validation only, see the run 3 entry in the decision log; weights on Drive under `MyDrive/alpr`):
+
+    | Detector | `best.pt` | MD5 |
+    |---|---|---|
+    | (3) US/EU only | `runs/us_eu_only/weights/best.pt` | 7d78697367f6e034a939daa913a016cb |
+    | (4) CCPD then US/EU | `runs/ccpd_then_useu/weights/best.pt` | 903d4338732cb4d71e844640240abd60 |
+
 - [ ] M5 Pipeline: detect -> crop -> OCR CLI; final engine choice
   - [ ] M5-1 Pipeline evaluation with timing (professor's feedback, 2026-12-16): the chosen detector and the chosen reader run end to end on the US test, UC3M and CCPD held-out; end-to-end exact match (UC3M by the revised rule c) and per-stage and total CPU latency per image (detector, crop, reader), with the machine printed, several repeats, median and spread. Compared with the 500 ms ceiling; reported, not tuned.
 - [ ] M6 Report + deploy: README tables with reproduce commands, ONNX export, minimal Gradio Space (CPU)
@@ -579,3 +586,17 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 - The ablation pair for the CCPD question stays the two base runs, (3) and (4), with identical settings.
 - Winner rule unchanged: the highest mAP50-95 on the combined validation set at the best epoch; a tie to four decimals goes to the base case.
 - If the trial wins, it is reported and test-scored as an extra model, "detector 4, tuned"; (3) is not retrained, so the tuned model has no US/EU-only counterpart at the same setting.
+
+2026-12-21 (M4-1, run 3: the one sweep trial on detector (4); validation only; numbers only; M4 not ticked):
+- Run `ccpd_then_useu_lr0.0005_fr0`: Kaggle, Tesla T4, 1.67 h, best epoch 30 (0.6827 in the log), `best.pt` MD5 1dbc014dbf620221da97bbbe78ab343e.
+- Scores of `best.pt`:
+
+| Split | mAP50 | mAP50-95 | Precision | Recall |
+|---|---|---|---|---|
+| val_us | 0.8669 | 0.5065 | 0.8870 | 0.8303 |
+| val_uc3m | 0.9474 | 0.7608 | 0.9738 | 0.9016 |
+| val_all | 0.9248 | 0.6790 | 0.9103 | 0.8711 |
+| val_ccpd | 0.9659 | 0.6415 | 0.9619 | 0.9448 |
+
+- Winner rule (highest combined-validation mAP50-95 at the best epoch, a tie goes to the base case): base 0.7068 vs trial 0.6827 (values in the logs). The base run `ccpd_then_useu` stays detector (4); the trial is not test-scored.
+- Caveats: single run; epoch-to-epoch noise is about 0.02; small validation set.
