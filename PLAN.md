@@ -708,3 +708,34 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 
 - Caveats: single run, no confidence intervals. The UC3M authors' split shares vehicles between train and test (M1b-7), so the UC3M gaps say little about generalisation to new vehicles. The Roboflow US training folders contain augmented copies (a hypothesis for the negative US gaps, not verified). The US test is small (105 photos, 129 plates) and mixes regions.
 
+2026-12-22 (M5-1 optional second pipeline, results: detector (3) `us_eu_only` at imgsz 640, conf 0.41 + tight crop + CLAHE + sharpening + PaddleOCR 3.7.0 (M2-2 configuration); notebooks/22b_pipeline_paddle.ipynb, Colab CPU, ONE pass; numbers only, no cause claimed):
+- Environment printed by the notebook: CPU Intel Xeon @ 2.20GHz, 2 cores, torch threads 1, Python 3.13.18, Ultralytics 8.4.250, torch 2.14.1+cpu, cv2 4.10.0 (notebook 22 printed cv2 5.1.0), paddleocr 3.7.0; detector MD5 checked; conf 0.41 read from `conf_selection.json`; smoke cell passed. **The notebook reported 2 pass files found on Drive from an earlier session (`paddle_tight_both_us_..._pass1.json` and `..._uc3m_395_..._pass1.json`), so the numbers below were read from those files; the CPU printed above is that of the session that read them, and the timings may mix sessions (the `env` saved in each pass file was not read here).**
+- Detection (same detector and conf as notebook 22): US test 105 photos: labelled plates 129, matched 108 (0.8372), detections 116, false positives 8 (0.076 per photo). UC3M authors' test 395 photos: labelled plates 491, matched 477 (0.9715), detections 497, false positives 20 (0.051 per photo).
+- US end-to-end reading (`metrics.score_us`; all labelled plates, then detected plates only):
+
+| Group | n | exact | CER | detected only: n | exact | CER |
+|---|---|---|---|---|---|---|
+| confirmed | 65 | 37 (0.5692) | 0.2650 | 62 | 37 (0.5968) | 0.2383 |
+| confirmed_no_partial | 61 | 35 (0.5738) | 0.2565 | 59 | 35 (0.5932) | 0.2345 |
+| confirmed_plus_guess | 86 | 43 (0.5000) | 0.3315 | 82 | 43 (0.5244) | 0.3039 |
+| partial | 4 | 2 (0.5000) | 0.4444 | 3 | 2 (0.6667) | 0.3333 |
+
+- UC3M authors' test end-to-end (491 plates): headline `uc3m_match` (rule (c) revised) 368 (0.7495); wildcard-only (secondary) 1 (0.0020). Detected plates only: 368 of 477 (0.7715), 11 empty texts among detected.
+- Comparison, same photos, same detector and conf (numbers copied from the entries above):
+
+| Reader | US confirmed exact (of 65) | UC3M exact (of 491) | median total per photo, US / UC3M (ms) |
+|---|---|---|---|
+| fast-plate-ocr, `none` crop, end to end (notebook 22) | 55 | 253 | 165.6 / 136.5 |
+| PaddleOCR, tight + CLAHE + sharpening, end to end (this entry) | 37 | 368 | 555.8 / 1,987.8 |
+| PaddleOCR, `tight+both` on labelled tight crops (M2-2b, UC3M only) | not run on US | 378 | not comparable |
+
+- Timing, ms per photo, median (95th percentile), one pass, no spread; the PNG write is counted in the total:
+
+| Set | load | detect | crop | read | png | total | total with load |
+|---|---|---|---|---|---|---|---|
+| US | 1.6 (2.1) | 229.4 (310.3) | 0.4 (1.1) | 331.0 (1,105.7; max 1,942.9) | 1.0 (3.8) | 555.8 (1,423.4; max 2,176.0) | 557.1 (1,425.1) |
+| UC3M | 207.2 (566.5) | 142.0 (222.9) | 6.4 (28.8) | 1,790.8 (7,478.0; max 41,458.9) | 46.3 (213.5) | 1,987.8 (7,832.3; max 42,837.2) | 2,205.4 (8,162.6) |
+
+  Reader per crop, median (p95): US 331.9 (795.6), UC3M 1,529.8 (6,956.0). Photos at or under 500 ms (total): US 0.333, UC3M 0.008; with load the same (0.333, 0.008).
+- Caveats: one pass, no spread, no repeats. The timings may mix sessions (see above). The CPU is an Intel Xeon @ 2.20GHz here and an AMD EPYC 7B12 in notebook 22, and cv2 differs (4.10.0 vs 5.1.0), so the two pipelines' timings are not from one controlled environment. The PNG write is counted in the PaddleOCR total. The conf was chosen on the validation photos that also selected `best.pt`. The UC3M authors' split shares vehicles between train and test (M1b-7). The reader was chosen looking at the same test photos. The US answer key is AI-proposed, human-verified.
+
