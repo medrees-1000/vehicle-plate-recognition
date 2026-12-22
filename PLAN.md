@@ -694,3 +694,17 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
   Reader per crop, median (p95): US 33.8 (35.6), UC3M 34.1 (36.7). Photos at or under 500 ms: US 1.000 (with load 1.000); UC3M 1.000 without load, 0.987 with load. No PNG writing for this reader. No pass file was found from an earlier session.
 - Caveats: one set of runs, one seed, no confidence intervals. The conf threshold was chosen on the validation photos that also selected `best.pt`. The UC3M authors' split shares vehicles between train and test (M1b-7), so the UC3M numbers are closer to in-domain. The reader was chosen looking at the same test photos (declaration above). The US answer key is AI-proposed, human-verified. The Colab CPU is not the Hugging Face Space CPU, and Colab speed varied about 2x between sessions (the five passes here ran in one session). The fast-plate-ocr weights licence is unstated.
 - Not run: notebook 22b (the optional PaddleOCR pipeline).
+
+2026-12-22 (M4, generalization gap by source; notebooks/20_eval_detectors_stage2.ipynb, train-gap cell; Colab CPU, Ultralytics 8.4.250, conf 0.001, iou 0.6, imgsz 640, batch 1, `model.val` (no augmentation); numbers only, no cause claimed):
+- The stage-2 train photos are scored separately by source (`us_` files, `uc3m_` files) and each part is compared only with the test set of the same source. The earlier mixed-train numbers (4,659 photos) stay as recorded above, and the sentence there that per-source numbers are not yet recorded is superseded by this entry.
+- mAP50-95 gap = train minus test; mAP50 gap likewise. Test numbers are from the 2026-12-22 test entry.
+
+| Detector | Source | Train photos / plates | Train mAP50 | Train mAP50-95 | P | R | val time | Test mAP50 | Test mAP50-95 | Gap mAP50-95 | Gap mAP50 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| (3) us_eu_only | US train | 3,373 / 4,199 | 0.9313 | 0.6727 | 0.9611 | 0.9033 | 840 s | 0.9082 (US test) | 0.6912 | -0.0185 | +0.0231 |
+| (4) ccpd_then_useu | US train | 3,373 / 4,199 | 0.8935 | 0.6024 | 0.9405 | 0.8504 | 816 s | 0.9008 (US test) | 0.6592 | -0.0568 | -0.0074 |
+| (4) ccpd_then_useu | UC3M train | 1,286 / 1,587 | 0.9740 | 0.8116 | 0.9598 | 0.9636 | 516 s | 0.9786 (UC3M-395 test) | 0.8106 | +0.0010 | -0.0046 |
+| (3) us_eu_only | UC3M train | 1,286 / 1,587 | 0.9794 | 0.8267 | 0.9705 | 0.9590 | 513 s | 0.9853 (UC3M-395 test) | 0.8188 | +0.0080 | -0.0059 |
+
+- Caveats: single run, no confidence intervals. The UC3M authors' split shares vehicles between train and test (M1b-7), so the UC3M gaps say little about generalisation to new vehicles. The Roboflow US training folders contain augmented copies (a hypothesis for the negative US gaps, not verified). The US test is small (105 photos, 129 plates) and mixes regions.
+
