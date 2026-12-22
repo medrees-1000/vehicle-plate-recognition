@@ -243,7 +243,7 @@ One at a time; verify, tick, stop.
     | (4) CCPD then US/EU | `runs/ccpd_then_useu/weights/best.pt` | 903d4338732cb4d71e844640240abd60 |
 
 - [ ] M5 Pipeline: detect -> crop -> OCR CLI; final engine choice
-  - [ ] M5-1 Pipeline evaluation with timing (professor's feedback, 2026-12-16): the chosen detector and the chosen reader run end to end on the US test, UC3M and CCPD held-out; end-to-end exact match (UC3M by the revised rule c) and per-stage and total CPU latency per image (detector, crop, reader), with the machine printed, several repeats, median and spread. Compared with the 500 ms ceiling; reported, not tuned. **Amended 2026-12-22: detector (3), reader fast-plate-ocr, US test and UC3M authors' 395 only (CCPD dropped); see the decision log.**
+  - [ ] M5-1 Pipeline evaluation with timing (professor's feedback, 2026-12-16): the chosen detector and the chosen reader run end to end on the US test, UC3M and CCPD held-out; end-to-end exact match (UC3M by the revised rule c) and per-stage and total CPU latency per image (detector, crop, reader), with the machine printed, several repeats, median and spread. Compared with the 500 ms ceiling; reported, not tuned. **Amended 2026-12-22: detector (3), reader fast-plate-ocr, US test and UC3M authors' 395 only (CCPD dropped); see the decision log. Main pipeline scored 2026-12-22 (notebook 22; results in the decision log); not ticked.**
 - [ ] M6 Report + deploy: README tables with reproduce commands, ONNX export, minimal Gradio Space (CPU)
 - [ ] M7 (optional, last) Video/webcam inference
 - [ ] M8 (optional) Post-submission cleanup: move training/eval logic from notebooks into src/alpr CLIs, keep notebooks as thin reports, verify results match the tagged submission
@@ -662,3 +662,35 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 - All sizes are reported; none is selected. M5 stays at imgsz 640 as declared. The tar copy and MD5 check took 163 s (not in the val times).
 - Caveats: single run per detector and size, one seed, no confidence intervals. The photos are up to 9,248 px per side, so 1280 still downsamples heavily. The 395 share vehicles with the photos (3) trained on (M1b-7 excluded 151 matching train images; matches below its rule were treated as chance, not proved), so the (3) rows are not a zero-shot test and are not comparable with A. The US and CCPD sets were not tested (no extra pixels in the source images). The 8.4.214 and 8.4.250 val times for A at 640 come from different Colab CPUs and library versions. UC3M all (1,975) was not run.
 - M2-3 is not ticked: its checklist line says "only after M2-1 and M2-2", and M2-2 is not ticked (open: latency repeats, the clean rerun of notebook 09, clean runs for notebooks 10 and 11). The M2-3 scoring itself is complete.
+
+2026-12-22 (M5-1 results: main pipeline, detector (3) `us_eu_only` at imgsz 640 + fast-plate-ocr 1.1.0 `cct-s-v2-global-model`, no preprocessing; notebooks/22_pipeline_fastplate.ipynb, Colab CPU, 5 interleaved passes; numbers only, no cause claimed):
+- Environment (printed and saved in each pass JSON): CPU AMD EPYC 7B12, 2 cores, torch threads 1, Python 3.13.18, Ultralytics 8.4.250, torch 2.14.1+cpu, cv2 5.1.0, fast-plate-ocr 1.1.0, onnxruntime providers AzureExecutionProvider and CPUExecutionProvider (GPU not visible). Detector `best.pt` MD5 7d78697367f6e034a939daa913a016cb checked. Smoke cell passed.
+- Confidence threshold (rule (c), chosen before any pipeline score; `reports/m5/conf_selection.json` on Drive): 0.41 (val_all 235 photos, 287 plates: P 0.9449, R 0.8955, F1 0.9195; for reference F1 at 0.40 0.9181, at 0.50 0.9114). The pass JSONs (with plate text; never in the repo) are on Drive under `reports/m5/`.
+- Passes: 5, interleaved (US pass k, then UC3M pass k). Predictions identical across passes: 0 of 129 US plates and 0 of 491 UC3M plates differ from pass 1, and 0 photos have another number of detections. All scores below come from pass 1.
+
+| Set | Labelled plates | Matched | Detections | False positives |
+|---|---|---|---|---|
+| US test, 105 photos | 129 | 108 (0.8372) | 116 | 8 (0.076 per photo) |
+| UC3M authors' test, 395 photos | 491 | 477 (0.9715) | 497 | 20 (0.051 per photo) |
+
+- US end-to-end reading (`metrics.score_us`; all labelled plates, then the plates the detector found only):
+
+| Group | n | exact | CER | detected only: n | exact | CER |
+|---|---|---|---|---|---|---|
+| confirmed | 65 | 55 (0.8462) | 0.0600 | 62 | 55 (0.8871) | 0.0259 |
+| confirmed_no_partial | 61 | 54 (0.8852) | 0.0445 | 59 | 54 (0.9153) | 0.0162 |
+| confirmed_plus_guess | 86 | 71 (0.8256) | 0.0659 | 82 | 71 (0.8659) | 0.0275 |
+| partial | 4 | 1 (0.2500) | 0.3889 | 3 | 1 (0.3333) | 0.2667 |
+
+  Reference, ground-truth crops (M2-2, confirmed): 58 of 65 (0.8923).
+- UC3M authors' test end-to-end (491 plates): headline `uc3m_match` (rule (c) revised) 253 (0.5153); wildcard-only (secondary) 4 (0.0081). Detected plates only: 253 of 477 (0.5304), 0 empty texts. Reference, ground-truth crops (M2-2, `none`): fast-plate-ocr 254 of 491 (0.5173), PaddleOCR 292 of 491 (0.5947).
+- Timing, ms per photo, median (95th percentile) of the per-photo median over 5 passes:
+
+| Set | load | detect | crop | read | total | total with load | pass medians of total |
+|---|---|---|---|---|---|---|---|
+| US | 0.9 (1.0) | 130.4 (135.5) | 0.1 (0.1) | 33.9 (68.9) | 165.6 (202.0) | 166.5 (203.1) | 164.4 to 167.0 |
+| UC3M | 95.9 (254.2) | 99.3 (107.9) | 1.1 (4.8) | 34.3 (74.0) | 136.5 (181.0) | 258.1 (413.7; max 542.8) | 136.7 to 140.8 |
+
+  Reader per crop, median (p95): US 33.8 (35.6), UC3M 34.1 (36.7). Photos at or under 500 ms: US 1.000 (with load 1.000); UC3M 1.000 without load, 0.987 with load. No PNG writing for this reader. No pass file was found from an earlier session.
+- Caveats: one set of runs, one seed, no confidence intervals. The conf threshold was chosen on the validation photos that also selected `best.pt`. The UC3M authors' split shares vehicles between train and test (M1b-7), so the UC3M numbers are closer to in-domain. The reader was chosen looking at the same test photos (declaration above). The US answer key is AI-proposed, human-verified. The Colab CPU is not the Hugging Face Space CPU, and Colab speed varied about 2x between sessions (the five passes here ran in one session). The fast-plate-ocr weights licence is unstated.
+- Not run: notebook 22b (the optional PaddleOCR pipeline).
