@@ -600,3 +600,29 @@ Context: progress presentation on 15 Nov 2026; project due December. No scope cu
 
 - Winner rule (highest combined-validation mAP50-95 at the best epoch, a tie goes to the base case): base 0.7068 vs trial 0.6827 (values in the logs). The base run `ccpd_then_useu` stays detector (4); the trial is not test-scored.
 - Caveats: single run; epoch-to-epoch noise is about 0.02; small validation set.
+
+2026-12-22 (M4, the two final detectors on the frozen test sets; notebooks/20_eval_detectors_stage2.ipynb, Colab CPU, one run, each detector and set scored once; numbers only, no cause claimed; M4 not ticked):
+- Settings: `model.val`, imgsz 640, conf 0.001, iou 0.6, seed 0, batch 1, device cpu; Ultralytics 8.4.250, torch 2.14.1+cpu, Colab CPU Intel Xeon 2.20 GHz, 2 cores; weights MD5s as in the Final detectors table; frozen manifests checked by the notebook; JSON per detector and set on Drive at `reports/m4/<detector>_<set>_imgsz640.json`. UC3M all (1,975) is not scored (these detectors trained on UC3M train images). The numbers for baseline A (M2-1) and the CCPD-only nano (M3, 2026-12-20) are copied from the entries above; they were scored on other Colab CPUs and, for A, Ultralytics 8.4.214, so the times are not comparable.
+
+| Set | Images / plates | Model | mAP50 | mAP50-95 | Precision | Recall | val time |
+|---|---|---|---|---|---|---|---|
+| US test | 105 / 129 | (3) us_eu_only | 0.9082 | 0.6912 | 0.9399 | 0.8492 | 37 s |
+| | | (4) ccpd_then_useu | 0.9008 | 0.6592 | 0.9390 | 0.8605 | 29 s |
+| | | nano (CCPD only) | 0.6941 | 0.4117 | 0.8935 | 0.5969 | 23 s |
+| | | baseline A | 0.8245 | 0.5248 | 0.9554 | 0.7674 | 66 s |
+| CCPD held-out | 300 / 300 | (3) us_eu_only | 0.8964 | 0.5491 | 0.9452 | 0.8617 | 52 s |
+| | | (4) ccpd_then_useu | 0.9635 | 0.6013 | 0.9469 | 0.9367 | 52 s |
+| | | nano (CCPD only) | 0.9955 | 0.8687 | 0.9930 | 0.9967 | 31 s |
+| | | baseline A | 0.8910 | 0.5742 | 0.9655 | 0.8403 | 119 s |
+| UC3M authors' test | 395 / 491 | (3) us_eu_only | 0.9853 | 0.8188 | 0.9862 | 0.9674 | 158 s |
+| | | (4) ccpd_then_useu | 0.9786 | 0.8106 | 0.9651 | 0.9575 | 158 s |
+| | | nano (CCPD only) | 0.7762 | 0.3259 | 0.8971 | 0.6701 | 89 s |
+| | | baseline A | 0.8928 | 0.4495 | 0.9608 | 0.8208 | 255 s |
+
+- Mixed stage-2 train split (all 4,659 photos, 72% US / 28% UC3M; same settings; not a test set): (3) mAP50 0.9446, mAP50-95 0.7171, P 0.9589, R 0.9210, 1,249 s; (4) 0.9157 / 0.6635 / 0.9437 / 0.8810, 1,234 s. These mixed numbers must not be compared with any single test set; the train-gap cell of notebook 20 scores the train photos by source (`us_` and `uc3m_` files) and compares US train with US test and UC3M train with UC3M test. Those per-source numbers are not yet recorded.
+- Caveats: single run per detector and set, one seed, no confidence intervals. The US test is small (105 photos, 129 plates) and mixes regions. Baseline A may have seen our test images (unverifiable; it can only inflate its score). The UC3M authors' split shares vehicles between train and test (M1b-7: 86 of the 395 test images share a plate with 127 train images; the 151 matching train images were excluded from stage-2 training), so the UC3M scores are closer to in-domain than the US and CCPD scores. (3) vs (4) on the US and UC3M test sets: the differences are within noise, so CCPD pretraining shows no gain there. On CCPD held-out, (4) keeps more CCPD skill than (3) but far less than the CCPD-only nano. The notebook was not run clean (Restart & Run All) for this entry.
+
+2026-12-22 (decision: M5 pipeline detector; author's decision):
+- The pipeline detector for M5 is (3) `us_eu_only` (`best.pt` MD5 7d78697367f6e034a939daa913a016cb).
+- Chosen on validation, not on the test scores above: val_all mAP50-95 0.7166 for (3) vs 0.7056 for (4) (2026-12-21 entry; the gap is within the noted epoch-to-epoch noise). Not chosen on the test scores above.
+- (4) `ccpd_then_useu` is reported as the CCPD-retention variant (higher CCPD held-out score than (3)); it is not used in M5.
