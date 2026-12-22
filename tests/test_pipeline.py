@@ -78,3 +78,9 @@ def test_load_detector_validates_before_importing_anything(tmp_path):
 
 def test_declared_settings():
     assert (pl.IMGSZ, pl.CONF, pl.IOU) == (640, 0.41, 0.6)
+
+
+def test_run_accepts_a_reader_that_gives_a_confidence():
+    out = pl.run(_img(), _det([(0.9, 50, 40, 150, 60), (0.8, 0, 0, 20, 10)]), lambda rgb: ("AB1", 0.75) if rgb.shape[1] > 100 else ("", None))
+    assert [(p.text, p.reader_conf) for p in out] == [("AB1", 0.75), ("", None)]
+    assert pl.run(_img(), _det([(0.9, 50, 40, 150, 60)]), lambda rgb: "X")[0].reader_conf is None

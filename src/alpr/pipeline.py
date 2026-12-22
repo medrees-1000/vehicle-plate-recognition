@@ -18,9 +18,9 @@ from alpr import uslabels
 IMGSZ, CONF, IOU = 640, 0.41, 0.6          # PLAN.md: M5-1 (conf by rule (c) on validation), NMS iou as in M2-1
 FASTPLATE_MODEL = "cct-s-v2-global-model"
 
-# detector(img_bgr) -> (conf (n,), xyxy (n, 4) pixels, xywhn (n, 4) normalised); reader(img_rgb) -> text
+# detector(img_bgr) -> (conf (n,), xyxy (n, 4) pixels, xywhn (n, 4) normalised); reader(img_rgb) -> text, or (text, confidence or None)
 Detector = Callable[[np.ndarray], tuple[np.ndarray, np.ndarray, np.ndarray]]
-Reader = Callable[[np.ndarray], str]
+Reader = Callable[[np.ndarray], str | tuple[str, float | None]]
 
 
 @dataclass(frozen=True)
@@ -28,6 +28,7 @@ class Plate:
     box: tuple[float, float, float, float]  # x1, y1, x2, y2 in pixels of the input image
     conf: float
     text: str
+    reader_conf: float | None = None  # lowest per-character probability of the characters read, if the reader gives one
 
 
 def read_image(path: str | Path) -> np.ndarray:
@@ -53,7 +54,9 @@ def run(img_bgr: np.ndarray, detector: Detector, reader: Reader) -> list[Plate]:
     for c, b, n in zip(conf, xyxy, xywhn):
         x1, y1, x2, y2 = uslabels.crop_box(tuple(float(v) for v in n), w, h)
         crop = np.ascontiguousarray(img_bgr[y1:y2, x1:x2, ::-1])   # RGB, as the reader expects
-        plates.append(Plate(box=tuple(float(v) for v in b), conf=float(c), text=reader(crop)))
+        out = reader(crop)
+        text, rconf = out if isinstance(out, tuple) else (out, None)
+        plates.append(Plate(box=tuple(float(v) for v in b), conf=float(c), text=text, reader_conf=rconf))
     return plates
 
 
@@ -76,8 +79,9 @@ def load_detector(weights: str | Path, conf: float = CONF, imgsz: int = IMGSZ, i
     return detect
 
 
-def load_reader() -> Reader:
-    """fast-plate-ocr `cct-s-v2-global-model` on the CPU (downloads the model on first use). Its weights licence is unstated."""
+def load_reader(with_confidence: bool = False) -> Reader:
+    """fast-plate-ocr `cct-s-v2-global-model` on the CPU (downloads the model on first use). Its weights licence is unstated.
+    with_confidence: the reader returns (text, lowest probability among the characters read; None if nothing was read)."""
     try:
         from fast_plate_ocr import LicensePlateRecognizer
     except ImportError as e:
@@ -85,7 +89,15 @@ def load_reader() -> Reader:
     eng = LicensePlateRecognizer(FASTPLATE_MODEL, device="cpu")
     if eng.config.image_color_mode != "rgb":
         raise ValueError("the reader model is not an rgb model: crops would need converting")
-    return lambda rgb: eng.run_one(rgb).plate
+    if not with_confidence:
+        return lambda rgb: eng.run_one(rgb).plate
+
+    def read(rgb: np.ndarray) -> tuple[str, float | None]:
+        r = eng.run_one(rgb, return_confidence=True)
+        n = len(r.plate)   # char_probs has one value per slot; trailing pad slots are not part of the text
+        return r.plate, (float(np.min(r.char_probs[:n])) if n and r.char_probs is not None else None)
+
+    return read
 
 
 def main(argv: Sequence[str] | None = None) -> None:
